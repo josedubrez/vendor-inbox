@@ -8,9 +8,11 @@ public final class Models {
     private Models() {}
 
     public record ExtractedFields(String issuerName, String documentNumber, LocalDate issueDate, LocalDate dueDate,
-                                  BigDecimal subtotal, BigDecimal tax, BigDecimal total, String currency) {}
+                                  BigDecimal subtotal, BigDecimal tax, BigDecimal total, String currency)
+            implements java.io.Serializable {}
 
-    public record SuggestedAction(String code, String label, boolean requiresApproval, List<String> missingParams) {}
+    public record SuggestedAction(String code, String label, boolean requiresApproval, List<String> missingParams)
+            implements java.io.Serializable {}
 
     /** Result of the whole pipeline, persisted as one unit. */
     public record ProcessingResult(Enums.DocType docType, Enums.Area area, ExtractedFields extractedFields,
