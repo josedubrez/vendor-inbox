@@ -16,8 +16,7 @@ spring:
     openai:
       # OpenRouter free tier through the OpenAI-compatible API
       api-key: ${OPENROUTER_API_KEY:missing}
-      base-url: https://openrouter.ai/api
+      base-url: https://openrouter.ai/api/v1
       chat:
-        completions-path: /v1/chat/completions
         options:
           model: ${OPENROUTER_MODEL:openrouter/free}
