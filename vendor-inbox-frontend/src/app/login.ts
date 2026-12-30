@@ -11,13 +11,17 @@ import { ROLE_LABELS } from './badges';
 import { AuthService } from './core/auth.service';
 import { BrandMark } from './shared/brand-mark';
 
-const DEMO_PASSWORD = 'VendorInbox#2026';
+declare const ngDevMode: boolean | object | null;
 
-const DEMO_ACCOUNTS = [
-  { email: 'admin@vendorinbox.local', role: 'ADMIN' },
-  { email: 'analyst@vendorinbox.local', role: 'ANALYST' },
-  { email: 'viewer@vendorinbox.local', role: 'VIEWER' },
-];
+const DEMO_PASSWORD = ngDevMode ? 'VendorInbox#2026' : '';
+
+const DEMO_ACCOUNTS = ngDevMode
+  ? [
+      { email: 'admin@vendorinbox.local', role: 'ADMIN' },
+      { email: 'analyst@vendorinbox.local', role: 'ANALYST' },
+      { email: 'viewer@vendorinbox.local', role: 'VIEWER' },
+    ]
+  : [];
 
 @Component({
   selector: 'app-login',
@@ -79,6 +83,7 @@ const DEMO_ACCOUNTS = [
           </form>
         </section>
 
+        @if (accounts.length) {
         <section class="rounded-card border border-rule bg-card p-4" aria-label="Cuentas de demostración">
           <h2 class="mb-2 text-sm font-semibold">Cuentas de demostración</h2>
           <ul class="space-y-1">
@@ -94,6 +99,7 @@ const DEMO_ACCOUNTS = [
           </ul>
           <p class="mt-2 text-xs text-ink-soft">Contraseña de las tres: {{ demoPassword }}</p>
         </section>
+        }
       </div>
     </main>
   `,

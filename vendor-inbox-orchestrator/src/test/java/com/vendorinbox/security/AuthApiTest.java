@@ -47,6 +47,21 @@ class AuthApiTest {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcClient jdbc;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
+
+    @org.junit.jupiter.api.AfterEach
+    void removeTemporaryUsers() {
+        jdbc.sql("DELETE FROM app_user WHERE email LIKE 'tmp-%'").update();
+    }
+
+    private String createUser(String role) {
+        String email = "tmp-" + UUID.randomUUID() + "@vendorinbox.local";
+        jdbc.sql("INSERT INTO app_user (id, email, display_name, password_hash, role, enabled) "
+                        + "VALUES (:id, :email, 'Temporary', :hash, :role, true)")
+                .param("id", UUID.randomUUID()).param("email", email)
+                .param("hash", encoder.encode(PASSWORD)).param("role", role).update();
+        return email;
+    }
 
     private ResultActions login(String email, String password, String ip) throws Exception {
         String body = MAPPER.writeValueAsString(java.util.Map.of("email", email, "password", password));
@@ -103,6 +118,45 @@ class AuthApiTest {
                 .andExpect(status().isUnauthorized())
                 .andReturn().getResponse().getContentAsString();
         assertThat(wrong).isEqualTo(unknown);
+    }
+
+    @Test
+    void tokenOfAUserDisabledAfterLoginIsRejected() throws Exception {
+        String email = createUser("ANALYST");
+        String bearer = bearer(email);
+        mvc.perform(get("/api/auth/me").header("Authorization", bearer)).andExpect(status().isOk());
+        jdbc.sql("UPDATE app_user SET enabled = false WHERE email = :email").param("email", email).update();
+        mvc.perform(get("/api/auth/me").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/vendor-documents").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenIsRejectedWhenTheUserRoleChangedAfterLogin() throws Exception {
+        String email = createUser("VIEWER");
+        String bearer = bearer(email);
+        jdbc.sql("UPDATE app_user SET role = 'ADMIN' WHERE email = :email").param("email", email).update();
+        mvc.perform(get("/api/auth/me").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void successfulLoginsNeverConsumeTheLockoutBudget() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            login(ANALYST, PASSWORD, "10.8.8.8").andExpect(status().isOk());
+        }
+        login(ANALYST, "wrong-guess", "10.8.8.8").andExpect(status().isUnauthorized());
+        login(ANALYST, PASSWORD, "10.8.8.8").andExpect(status().isOk());
+    }
+
+    @Test
+    void failuresFollowedBySuccessResetTheBudget() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            login(VIEWER, "wrong-guess", "10.6.6.6").andExpect(status().isUnauthorized());
+        }
+        login(VIEWER, PASSWORD, "10.6.6.6").andExpect(status().isOk());
+        for (int i = 0; i < 4; i++) {
+            login(VIEWER, "wrong-guess", "10.6.6.6").andExpect(status().isUnauthorized());
+        }
+        login(VIEWER, PASSWORD, "10.6.6.6").andExpect(status().isOk());
     }
 
     @Test
