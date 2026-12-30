@@ -1,5 +1,6 @@
 export type Priority = 'P0' | 'P1' | 'P2' | 'P3';
 export type ProcessingStatus = 'RECEIVED' | 'CLASSIFIED' | 'NEEDS_REVIEW';
+export type ContentFormat = 'TEXT' | 'JSON' | 'XML' | 'CSV';
 export type SyncStatus = 'NOT_SYNCED' | 'PENDING_SYNC';
 
 export interface ExtractedFields {
@@ -11,6 +12,7 @@ export interface ExtractedFields {
   tax: number | null;
   total: number | null;
   currency: string | null;
+  additionalFields: Record<string, string> | null;
 }
 
 export interface SuggestedAction {
@@ -50,6 +52,8 @@ export interface DocumentDetail {
   id: string;
   vendorId: string;
   content: string;
+  format: ContentFormat;
+  metadata: Record<string, string>;
   createdAt: string;
   result: ProcessingResult;
 }
@@ -59,11 +63,14 @@ export interface SubmitRequest {
   docType?: string | null;
   documentNumber?: string | null;
   content: string;
+  format?: ContentFormat | null;
+  metadata?: Record<string, string>;
 }
 
 export interface SubmitResponse {
   id: string;
   duplicate: boolean;
+  format: ContentFormat;
   processingStatus: ProcessingStatus;
   syncStatus: SyncStatus;
   result: ProcessingResult | null;

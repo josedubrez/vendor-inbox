@@ -1,17 +1,42 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DocumentSummary, SubmitResponse } from './api.models';
+import { ContentFormat, DocumentSummary, SubmitResponse } from './api.models';
 import { priorityClass, processingClass, syncClass } from './badges';
 import { VendorDocumentsService } from './vendor-documents.service';
+
+type FormatChoice = 'AUTO' | ContentFormat;
+interface ExtraField {
+  key: string;
+  value: string;
+}
+
+const FORMATS: FormatChoice[] = ['AUTO', 'TEXT', 'JSON', 'XML', 'CSV'];
+
+function formatFromFileName(name: string): FormatChoice {
+  const ext = name.split('.').pop()?.toLowerCase();
+  return ext === 'json' ? 'JSON' : ext === 'xml' ? 'XML' : ext === 'csv' ? 'CSV' : ext === 'txt' ? 'TEXT' : 'AUTO';
+}
+
+function readFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(file);
+  });
+}
 
 @Component({
   selector: 'app-inbox',
   imports: [RouterLink],
   template: `
-    <div class="grid gap-6 lg:grid-cols-[22rem_1fr]">
+    <div class="grid gap-6 lg:grid-cols-[26rem_1fr]">
       <section aria-labelledby="submit-title" class="rounded-lg border border-slate-200 bg-white p-4">
-        <h2 id="submit-title" class="mb-3 text-base font-semibold">Submit a document</h2>
+        <h2 id="submit-title" class="mb-1 text-base font-semibold">Submit a document</h2>
+        <p class="mb-3 text-xs text-slate-500">
+          Any vendor format works: paste text, JSON, XML or CSV, or load a file. Add any extra fields the vendor sends.
+        </p>
         <form (submit)="submit($event)" class="space-y-3">
           <label class="block text-sm">
             <span class="font-medium">Vendor ID</span>
@@ -44,8 +69,33 @@ import { VendorDocumentsService } from './vendor-documents.service';
               />
             </label>
           </div>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block text-sm">
+              <span class="font-medium">Format</span>
+              <select
+                name="format"
+                class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1.5"
+                [value]="format()"
+                (change)="format.set(asFormat($event))"
+              >
+                @for (f of formats; track f) {
+                  <option [value]="f" [selected]="f === format()">{{ f === 'AUTO' ? 'Auto-detect' : f }}</option>
+                }
+              </select>
+            </label>
+            <label class="block text-sm">
+              <span class="font-medium">Load a file</span>
+              <input
+                type="file"
+                name="file"
+                accept=".json,.xml,.csv,.txt,text/*,application/json,application/xml"
+                class="mt-1 w-full text-xs"
+                (change)="loadFile($event)"
+              />
+            </label>
+          </div>
           <label class="block text-sm">
-            <span class="font-medium">Document text</span>
+            <span class="font-medium">Document</span>
             <textarea
               name="content"
               rows="8"
@@ -54,6 +104,35 @@ import { VendorDocumentsService } from './vendor-documents.service';
               (input)="content.set(value($event))"
             ></textarea>
           </label>
+
+          <fieldset class="space-y-2">
+            <legend class="text-sm font-medium">Extra vendor fields</legend>
+            @for (e of extras(); track $index) {
+              <div class="grid grid-cols-[1fr_1fr_auto] gap-2">
+                <input
+                  name="extraKey"
+                  aria-label="Field name"
+                  placeholder="name (e.g. cuit)"
+                  class="rounded border border-slate-300 px-2 py-1 text-sm"
+                  [value]="e.key"
+                  (input)="setExtra($index, 'key', value($event))"
+                />
+                <input
+                  name="extraValue"
+                  aria-label="Field value"
+                  placeholder="value"
+                  class="rounded border border-slate-300 px-2 py-1 text-sm"
+                  [value]="e.value"
+                  (input)="setExtra($index, 'value', value($event))"
+                />
+                <button type="button" class="px-2 text-sm text-slate-500" aria-label="Remove field" (click)="removeExtra($index)">
+                  &times;
+                </button>
+              </div>
+            }
+            <button type="button" class="text-sm underline" (click)="addExtra()">+ Add field</button>
+          </fieldset>
+
           <button
             type="submit"
             [disabled]="submitting() || !vendorId().trim() || !content().trim()"
@@ -118,6 +197,7 @@ import { VendorDocumentsService } from './vendor-documents.service';
 export class Inbox implements OnInit {
   private readonly service = inject(VendorDocumentsService);
 
+  protected readonly formats = FORMATS;
   protected readonly documents = signal<DocumentSummary[]>([]);
   protected readonly loadError = signal(false);
   protected readonly submitting = signal(false);
@@ -127,6 +207,8 @@ export class Inbox implements OnInit {
   protected readonly docType = signal('');
   protected readonly documentNumber = signal('');
   protected readonly content = signal('');
+  protected readonly format = signal<FormatChoice>('AUTO');
+  protected readonly extras = signal<ExtraField[]>([]);
 
   protected readonly priority = priorityClass;
   protected readonly processing = processingClass;
@@ -138,6 +220,31 @@ export class Inbox implements OnInit {
 
   protected value(event: Event): string {
     return (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+  }
+
+  protected asFormat(event: Event): FormatChoice {
+    return (event.target as HTMLSelectElement).value as FormatChoice;
+  }
+
+  protected addExtra() {
+    this.extras.update((list) => [...list, { key: '', value: '' }]);
+  }
+
+  protected removeExtra(index: number) {
+    this.extras.update((list) => list.filter((_, i) => i !== index));
+  }
+
+  protected setExtra(index: number, field: keyof ExtraField, value: string) {
+    this.extras.update((list) => list.map((e, i) => (i === index ? { ...e, [field]: value } : e)));
+  }
+
+  protected async loadFile(event: Event) {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) {
+      return;
+    }
+    this.content.set(await readFile(file));
+    this.format.set(formatFromFileName(file.name));
   }
 
   load() {
@@ -154,12 +261,20 @@ export class Inbox implements OnInit {
     event.preventDefault();
     this.submitting.set(true);
     this.message.set(null);
+    const metadata: Record<string, string> = {};
+    for (const e of this.extras()) {
+      if (e.key.trim()) {
+        metadata[e.key.trim()] = e.value;
+      }
+    }
     this.service
       .submit({
         vendorId: this.vendorId().trim(),
         docType: this.docType().trim() || null,
         documentNumber: this.documentNumber().trim() || null,
         content: this.content(),
+        format: this.format() === 'AUTO' ? null : this.format() as ContentFormat,
+        metadata,
       })
       .subscribe({
         next: (r: SubmitResponse) => {
@@ -167,19 +282,20 @@ export class Inbox implements OnInit {
           this.message.set({
             text: r.duplicate
               ? 'Duplicate: this document was already received, nothing was reprocessed.'
-              : `Processed: ${r.processingStatus}.`,
+              : `Processed as ${r.format}: ${r.processingStatus}.`,
             error: false,
             id: r.id,
           });
           if (!r.duplicate) {
             this.content.set('');
+            this.extras.set([]);
           }
           this.load();
         },
         error: (e: HttpErrorResponse) => {
           this.submitting.set(false);
           this.message.set({
-            text: e.status === 400 ? 'Vendor ID and document text are required.' : 'Submission failed.',
+            text: e.status === 400 ? 'Vendor ID and document are required, and the format must be valid.' : 'Submission failed.',
             error: true,
           });
         },

@@ -36,11 +36,19 @@ Without an API key the LLM extraction fails and the document is saved as `NEEDS_
 
 ## API
 
-- `POST /api/vendor-documents` body `{vendorId, docType?, documentNumber?, content}`.
-  `201` for a new document, `200` with `duplicate: true` when the idempotency key already exists, `400` if `vendorId` or `content` is blank.
-  The key is `sha256(vendorId|docType|documentNumber)` when both hints are sent, otherwise `sha256(vendorId|content)`.
+- `POST /api/vendor-documents` body `{vendorId, content, format?, metadata?, docType?, documentNumber?}`.
+  - `content` is the vendor payload: a string (plain text, JSON, XML or CSV) **or** directly a JSON object/array.
+  - `format` is `AUTO` (default, detected), `TEXT`, `JSON`, `XML` or `CSV`. A JSON object in `content` is `JSON`.
+  - `metadata` is any extra vendor fields (`{"cuit": "30-1", "canal": "portal"}`); nested values are kept as JSON text.
+    They are stored, sent to the extractor as context and returned by `GET /{id}`.
+  - Fields the extractor finds that are not part of the known ones (tax id, related purchase order, terms...) are kept in
+    `result.extractedFields.additionalFields`, so nothing the vendor sends is lost.
+  - `docType` and `documentNumber` are optional hints used only for the idempotency key.
+  - `201` for a new document, `200` with `duplicate: true` when the key already exists, `400` if `vendorId` or `content`
+    is blank or `format` is not valid.
+  - Idempotency key: `sha256(vendorId|docType|documentNumber)` when both hints are sent, otherwise `sha256(vendorId|content)`.
 - `GET /api/vendor-documents` latest 100 documents.
-- `GET /api/vendor-documents/{id}` full stored result, `404` if unknown.
+- `GET /api/vendor-documents/{id}` full stored result with `format` and `metadata`, `404` if unknown.
 
 `processingStatus` (`RECEIVED`, `CLASSIFIED`, `NEEDS_REVIEW`) is separate from `syncStatus` (`NOT_SYNCED`, `PENDING_SYNC`).
 `PENDING_SYNC` only marks a clean document as eligible; nothing is synced in Phase 1.

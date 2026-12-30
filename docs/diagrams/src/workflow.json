@@ -15,7 +15,7 @@
   "mainPath": ["submit", "persist", "classify", "extract", "validate", "prioritize", "actions", "finalize", "save", "response"],
   "nodes": [
     { "id": "submit", "lane": "ingest", "type": "frontend", "label": "Submit document", "sublabel": "POST /api/vendor-documents" },
-    { "id": "persist", "lane": "ingest", "type": "database", "label": "Insert if absent", "sublabel": "idempotency key" },
+    { "id": "persist", "lane": "ingest", "type": "database", "label": "Insert if absent", "sublabel": "key + format detection" },
     { "id": "duplicate", "lane": "ingest", "type": "security", "label": "Duplicate", "sublabel": "200, no reprocess" },
     { "id": "save", "lane": "ingest", "type": "database", "label": "Save result", "sublabel": "both statuses" },
     { "id": "response", "lane": "ingest", "type": "backend", "label": "201 + result", "sublabel": "to the caller" },

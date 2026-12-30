@@ -21,6 +21,7 @@ import { VendorDocumentsService } from './vendor-documents.service';
             <span [class]="priority(d.result.priority)">{{ d.result.priority ?? 'No priority' }}</span>
             <span [class]="processing(d.result.processingStatus)">{{ d.result.processingStatus }}</span>
             <span [class]="sync(d.result.syncStatus)">{{ d.result.syncStatus }}</span>
+            <span class="inline-block rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">{{ d.format }}</span>
           </div>
           <dl class="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
             <dt class="text-slate-500">Vendor</dt>
@@ -42,6 +43,28 @@ import { VendorDocumentsService } from './vendor-documents.service';
               <dd>{{ f.total ?? '—' }} {{ f.currency ?? '' }}</dd>
             }
           </dl>
+          @if (entries(d.result.extractedFields?.additionalFields).length) {
+            <div>
+              <h3 class="text-sm font-semibold">Other fields found in the document</h3>
+              <dl class="grid grid-cols-[10rem_1fr] gap-y-1 text-sm" data-testid="additional-fields">
+                @for (e of entries(d.result.extractedFields?.additionalFields); track e[0]) {
+                  <dt class="break-all text-slate-500">{{ e[0] }}</dt>
+                  <dd class="break-all">{{ e[1] }}</dd>
+                }
+              </dl>
+            </div>
+          }
+          @if (entries(d.metadata).length) {
+            <div>
+              <h3 class="text-sm font-semibold">Vendor metadata</h3>
+              <dl class="grid grid-cols-[10rem_1fr] gap-y-1 text-sm" data-testid="metadata">
+                @for (e of entries(d.metadata); track e[0]) {
+                  <dt class="break-all text-slate-500">{{ e[0] }}</dt>
+                  <dd class="break-all">{{ e[1] }}</dd>
+                }
+              </dl>
+            </div>
+          }
           @if (d.result.error) {
             <p class="rounded bg-red-50 p-2 text-sm text-red-800" role="alert">{{ d.result.error }}</p>
           }
@@ -99,6 +122,10 @@ export class DocumentDetail {
     params: () => this.id(),
     loader: ({ params }) => firstValueFrom(this.service.get(params)),
   });
+
+  protected entries(values: Record<string, string> | null | undefined): [string, string][] {
+    return values ? Object.entries(values) : [];
+  }
 
   protected readonly priority = priorityClass;
   protected readonly processing = processingClass;
