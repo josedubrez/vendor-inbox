@@ -34,10 +34,6 @@ Made with [archify](https://github.com/tt-a1i/archify). Open the HTML files in a
 
 The sources are in `docs/diagrams/src/*.json`.
 
-## Backlog
-
-Pending work against `requerimiento.md` and known follow-ups: [docs/BACKLOG.md](docs/BACKLOG.md).
-
 ## Run it
 
 1. `docker compose up -d` (PostgreSQL)

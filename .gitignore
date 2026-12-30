@@ -8,3 +8,6 @@ docs/diagrams/*.browser-check.json
 docs/diagrams/*.delivery.json
 docs/diagrams/review-*/
 .playwright-cli/
+/odd/
+/requerimiento.md
+/docs/BACKLOG.md
