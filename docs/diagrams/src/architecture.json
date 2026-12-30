@@ -2,24 +2,27 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Vendor Inbox architecture (Phase 1)",
+    "title": "Vendor Inbox architecture",
     "locale": "en",
     "output": "docs/diagrams/architecture.html",
     "quality_profile": "showcase"
   },
   "layout": { "mode": "auto" },
   "components": [
-    { "id": "ui", "type": "frontend", "label": "Inbox UI", "sublabel": "Angular + Tailwind" },
+    { "id": "ui", "type": "frontend", "label": "Inbox UI", "sublabel": "Angular + Material + Tailwind" },
+    { "id": "security", "type": "security", "label": "Spring Security", "sublabel": "JWT, roles, CSRF header" },
     { "id": "api", "type": "backend", "label": "Orchestrator API", "sublabel": "Spring Boot REST" },
     { "id": "graph", "type": "backend", "label": "Document graph", "sublabel": "LangGraph4j + DocumentState" },
     { "id": "rules", "type": "backend", "label": "Validation and priority", "sublabel": "Deterministic rules" },
     { "id": "mcpclient", "type": "backend", "label": "MCP client", "sublabel": "Spring AI" },
     { "id": "mcp", "type": "backend", "label": "Domain MCP server", "sublabel": "Read-only tools" },
     { "id": "llm", "type": "external", "label": "OpenRouter", "sublabel": "Free tier via ChatClient" },
-    { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "vendor_document" }
+    { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "documents, users; Flyway" }
   ],
   "connections": [
-    { "id": "submit", "from": "ui", "to": "api", "label": "POST / GET documents", "variant": "emphasis" },
+    { "id": "request", "from": "ui", "to": "security", "label": "Login and API calls", "variant": "security" },
+    { "id": "authorized", "from": "security", "to": "api", "label": "Role allowed", "variant": "emphasis" },
+    { "id": "users", "from": "security", "to": "db", "label": "Read users, BCrypt", "variant": "security" },
     { "id": "persist", "from": "api", "to": "db", "label": "Insert by idempotency key", "variant": "emphasis" },
     { "id": "run", "from": "api", "to": "graph", "label": "Run if new", "variant": "emphasis" },
     { "id": "tools", "from": "graph", "to": "mcpclient", "label": "Catalog and actions" },
@@ -29,6 +32,15 @@
     { "id": "save", "from": "api", "to": "db", "label": "Save result and statuses", "variant": "dashed" }
   ],
   "cards": [
+    {
+      "dot": "rose",
+      "title": "Access control",
+      "items": [
+        "Every /api call needs a session: HttpOnly cookie or Bearer token.",
+        "ADMIN and ANALYST can submit; VIEWER can only read.",
+        "Cookie-authenticated writes also need the CSRF header."
+      ]
+    },
     {
       "dot": "cyan",
       "title": "Who decides what",

@@ -6,45 +6,250 @@
     "quality_profile": "showcase",
     "output": "docs/diagrams/workflow.html"
   },
-  "layout": { "mode": "auto" },
+  "layout": {
+    "mode": "auto"
+  },
   "lanes": [
-    { "id": "ingest", "label": "REST API" },
-    { "id": "graph", "label": "LangGraph4j nodes" },
-    { "id": "systems", "label": "MCP, LLM and rules" }
+    {
+      "id": "ingest",
+      "label": "REST API"
+    },
+    {
+      "id": "graph",
+      "label": "LangGraph4j nodes"
+    },
+    {
+      "id": "systems",
+      "label": "MCP, LLM and rules"
+    }
   ],
-  "mainPath": ["submit", "persist", "classify", "extract", "validate", "prioritize", "actions", "finalize", "save", "response"],
+  "mainPath": [
+    "submit",
+    "auth",
+    "persist",
+    "classify",
+    "extract",
+    "validate",
+    "prioritize",
+    "actions",
+    "finalize",
+    "save"
+  ],
   "nodes": [
-    { "id": "submit", "lane": "ingest", "type": "frontend", "label": "Submit document", "sublabel": "POST /api/vendor-documents" },
-    { "id": "persist", "lane": "ingest", "type": "database", "label": "Insert if absent", "sublabel": "key + format detection" },
-    { "id": "duplicate", "lane": "ingest", "type": "security", "label": "Duplicate", "sublabel": "200, no reprocess" },
-    { "id": "save", "lane": "ingest", "type": "database", "label": "Save result", "sublabel": "both statuses" },
-    { "id": "response", "lane": "ingest", "type": "backend", "label": "201 + result", "sublabel": "to the caller" },
-    { "id": "classify", "lane": "graph", "type": "backend", "label": "classify", "sublabel": "type + area" },
-    { "id": "extract", "lane": "graph", "type": "backend", "label": "extract", "sublabel": "structured output" },
-    { "id": "validate", "lane": "graph", "type": "backend", "label": "validate", "sublabel": "missing + warnings" },
-    { "id": "prioritize", "lane": "graph", "type": "backend", "label": "prioritize", "sublabel": "P0 to P3 + reason" },
-    { "id": "actions", "lane": "graph", "type": "backend", "label": "suggestActions", "sublabel": "read-only" },
-    { "id": "finalize", "lane": "graph", "type": "backend", "label": "finalize", "sublabel": "CLASSIFIED or NEEDS_REVIEW" },
-    { "id": "catalog", "lane": "systems", "type": "external", "label": "MCP catalog", "sublabel": "getDocumentCatalog" },
-    { "id": "llm", "lane": "systems", "type": "external", "label": "OpenRouter", "sublabel": "ChatClient" },
-    { "id": "rules", "lane": "systems", "type": "backend", "label": "Rules", "sublabel": "required fields, priority" },
-    { "id": "mcpactions", "lane": "systems", "type": "external", "label": "MCP actions", "sublabel": "listAvailableDocActions" }
+    {
+      "id": "submit",
+      "lane": "ingest",
+      "type": "frontend",
+      "label": "Submit document",
+      "sublabel": "POST /api/vendor-documents"
+    },
+    {
+      "id": "auth",
+      "lane": "ingest",
+      "type": "security",
+      "label": "Authenticate",
+      "sublabel": "session + role"
+    },
+    {
+      "id": "denied",
+      "lane": "ingest",
+      "type": "security",
+      "label": "401 or 403",
+      "sublabel": "no session, role or CSRF"
+    },
+    {
+      "id": "persist",
+      "lane": "ingest",
+      "type": "database",
+      "label": "Insert if absent",
+      "sublabel": "key + format detection"
+    },
+    {
+      "id": "duplicate",
+      "lane": "ingest",
+      "type": "security",
+      "label": "Duplicate",
+      "sublabel": "200, no reprocess"
+    },
+    {
+      "id": "save",
+      "lane": "ingest",
+      "type": "database",
+      "label": "Save and reply",
+      "sublabel": "201 + both statuses"
+    },
+    {
+      "id": "classify",
+      "lane": "graph",
+      "type": "backend",
+      "label": "classify",
+      "sublabel": "type + area"
+    },
+    {
+      "id": "extract",
+      "lane": "graph",
+      "type": "backend",
+      "label": "extract",
+      "sublabel": "structured output"
+    },
+    {
+      "id": "validate",
+      "lane": "graph",
+      "type": "backend",
+      "label": "validate",
+      "sublabel": "missing + warnings"
+    },
+    {
+      "id": "prioritize",
+      "lane": "graph",
+      "type": "backend",
+      "label": "prioritize",
+      "sublabel": "P0 to P3 + reason"
+    },
+    {
+      "id": "actions",
+      "lane": "graph",
+      "type": "backend",
+      "label": "suggestActions",
+      "sublabel": "read-only"
+    },
+    {
+      "id": "finalize",
+      "lane": "graph",
+      "type": "backend",
+      "label": "finalize",
+      "sublabel": "CLASSIFIED or NEEDS_REVIEW"
+    },
+    {
+      "id": "catalog",
+      "lane": "systems",
+      "type": "external",
+      "label": "MCP catalog",
+      "sublabel": "getDocumentCatalog"
+    },
+    {
+      "id": "llm",
+      "lane": "systems",
+      "type": "external",
+      "label": "OpenRouter",
+      "sublabel": "ChatClient"
+    },
+    {
+      "id": "rules",
+      "lane": "systems",
+      "type": "backend",
+      "label": "Rules",
+      "sublabel": "required fields, priority"
+    },
+    {
+      "id": "mcpactions",
+      "lane": "systems",
+      "type": "external",
+      "label": "MCP actions",
+      "sublabel": "listAvailableDocActions"
+    }
   ],
   "edges": [
-    { "id": "e1", "from": "submit", "to": "persist", "variant": "emphasis" },
-    { "id": "e2", "from": "persist", "to": "duplicate", "label": "key exists", "variant": "security" },
-    { "id": "e3", "from": "persist", "to": "classify", "label": "new", "variant": "emphasis" },
-    { "id": "e4", "from": "classify", "to": "catalog", "variant": "dashed" },
-    { "id": "e5", "from": "classify", "to": "extract", "variant": "emphasis" },
-    { "id": "e6", "from": "extract", "to": "llm", "variant": "dashed" },
-    { "id": "e7", "from": "extract", "to": "validate", "variant": "emphasis" },
-    { "id": "e8", "from": "validate", "to": "rules", "variant": "dashed" },
-    { "id": "e9", "from": "validate", "to": "prioritize", "variant": "emphasis" },
-    { "id": "e10", "from": "prioritize", "to": "actions", "variant": "emphasis" },
-    { "id": "e11", "from": "actions", "to": "mcpactions", "variant": "dashed" },
-    { "id": "e12", "from": "actions", "to": "finalize", "variant": "emphasis" },
-    { "id": "e13", "from": "classify", "to": "finalize", "label": "unclassified or node error", "variant": "security" },
-    { "id": "e15", "from": "finalize", "to": "save", "variant": "emphasis" },
-    { "id": "e16", "from": "save", "to": "response", "variant": "emphasis" }
+    {
+      "id": "e1",
+      "from": "submit",
+      "to": "auth",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e1b",
+      "from": "auth",
+      "to": "persist",
+      "label": "allowed",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e1c",
+      "from": "auth",
+      "to": "denied",
+      "label": "rejected",
+      "variant": "security"
+    },
+    {
+      "id": "e2",
+      "from": "persist",
+      "to": "duplicate",
+      "label": "key exists",
+      "variant": "security"
+    },
+    {
+      "id": "e3",
+      "from": "persist",
+      "to": "classify",
+      "label": "new",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e4",
+      "from": "classify",
+      "to": "catalog",
+      "variant": "dashed"
+    },
+    {
+      "id": "e5",
+      "from": "classify",
+      "to": "extract",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e6",
+      "from": "extract",
+      "to": "llm",
+      "variant": "dashed"
+    },
+    {
+      "id": "e7",
+      "from": "extract",
+      "to": "validate",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e8",
+      "from": "validate",
+      "to": "rules",
+      "variant": "dashed"
+    },
+    {
+      "id": "e9",
+      "from": "validate",
+      "to": "prioritize",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e10",
+      "from": "prioritize",
+      "to": "actions",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e11",
+      "from": "actions",
+      "to": "mcpactions",
+      "variant": "dashed"
+    },
+    {
+      "id": "e12",
+      "from": "actions",
+      "to": "finalize",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e13",
+      "from": "classify",
+      "to": "finalize",
+      "label": "unclassified or node error",
+      "variant": "security"
+    },
+    {
+      "id": "e15",
+      "from": "finalize",
+      "to": "save",
+      "variant": "emphasis"
+    }
   ]
 }

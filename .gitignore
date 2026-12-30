@@ -7,3 +7,4 @@ docs/diagrams/*.browser-check.json
 .archify/
 docs/diagrams/*.delivery.json
 docs/diagrams/review-*/
+.playwright-cli/
