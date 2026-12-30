@@ -1,7 +1,11 @@
 package com.vendorinbox.api;
 
 import com.vendorinbox.domain.Models.ProcessingResult;
+import com.vendorinbox.persistence.DocumentRepository;
+import java.util.List;
 import java.util.UUID;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,9 +26,23 @@ public class VendorDocumentController {
                                  ProcessingResult result) {}
 
     private final VendorDocumentService service;
+    private final DocumentRepository repository;
 
-    public VendorDocumentController(VendorDocumentService service) {
+    public VendorDocumentController(VendorDocumentService service, DocumentRepository repository) {
         this.service = service;
+        this.repository = repository;
+    }
+
+    /** Most recent first, capped at 100. */
+    @GetMapping
+    public List<DocumentRepository.Summary> list() {
+        return repository.list(100);
+    }
+
+    @GetMapping("/{id}")
+    public DocumentRepository.Detail get(@PathVariable UUID id) {
+        return repository.findDetail(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
     }
 
     @PostMapping

@@ -1,6 +1,7 @@
 package com.vendorinbox.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -163,6 +164,40 @@ class VendorDocumentApiTest {
                 .andExpect(jsonPath("$.processingStatus").value("NEEDS_REVIEW"))
                 .andExpect(jsonPath("$.result.docType").value("FACTURA_PROVEEDOR"))
                 .andExpect(jsonPath("$.result.error").value(org.hamcrest.Matchers.containsString("LLM unavailable")));
+    }
+
+    @Test
+    void storedDocumentCanBeReadBackWithItsFullResult() throws Exception {
+        String body = submit("reader", null, null, COMPLETE_INVOICE).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = new tools.jackson.databind.json.JsonMapper().readTree(body).get("id").asString();
+
+        mvc.perform(get("/api/vendor-documents/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vendorId").value("reader"))
+                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.containsString("FACTURA A")))
+                .andExpect(jsonPath("$.result.docType").value("FACTURA_PROVEEDOR"))
+                .andExpect(jsonPath("$.result.extractedFields.documentNumber").value("0001-100"))
+                .andExpect(jsonPath("$.result.extractedFields.dueDate").value("2099-02-01"))
+                .andExpect(jsonPath("$.result.priority").value("P3"))
+                .andExpect(jsonPath("$.result.processingStatus").value("CLASSIFIED"))
+                .andExpect(jsonPath("$.result.syncStatus").value("PENDING_SYNC"))
+                .andExpect(jsonPath("$.result.suggestedActions[0].code").value("MARK_READY_FOR_ERP_SYNC"));
+    }
+
+    @Test
+    void listShowsRecentDocumentsWithSummaryFields() throws Exception {
+        submit("lister", null, null, COMPLETE_INVOICE).andExpect(status().isCreated());
+        mvc.perform(get("/api/vendor-documents"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.vendorId=='lister')].documentNumber").value("0001-100"))
+                .andExpect(jsonPath("$[?(@.vendorId=='lister')].docType").value("FACTURA_PROVEEDOR"))
+                .andExpect(jsonPath("$[?(@.vendorId=='lister')].processingStatus").value("CLASSIFIED"));
+    }
+
+    @Test
+    void unknownDocumentIsNotFound() throws Exception {
+        mvc.perform(get("/api/vendor-documents/" + java.util.UUID.randomUUID())).andExpect(status().isNotFound());
     }
 
     @Test

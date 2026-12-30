@@ -3,8 +3,16 @@ package com.vendorinbox.persistence;
 import com.vendorinbox.domain.Enums.ProcessingStatus;
 import com.vendorinbox.domain.Enums.SyncStatus;
 import com.vendorinbox.domain.Models.ProcessingResult;
+import com.vendorinbox.domain.Enums.Area;
+import com.vendorinbox.domain.Enums.DocType;
+import com.vendorinbox.domain.Enums.Priority;
+import com.vendorinbox.domain.Models.ExtractedFields;
+import com.vendorinbox.domain.Models.SuggestedAction;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import tools.jackson.core.type.TypeReference;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
@@ -14,6 +22,11 @@ public class DocumentRepository {
 
     public record StoredDocument(UUID id, String vendorId, String content, ProcessingStatus processingStatus,
                                  SyncStatus syncStatus, String docType, String area, String priority) {}
+
+    public record Summary(UUID id, String vendorId, String documentNumber, String docType, String area,
+                          String priority, String processingStatus, String syncStatus, OffsetDateTime createdAt) {}
+
+    public record Detail(UUID id, String vendorId, String content, OffsetDateTime createdAt, ProcessingResult result) {}
 
     private static final String SELECT = """
             SELECT id, vendor_id, content, processing_status, sync_status, doc_type, area, priority
@@ -55,6 +68,55 @@ public class DocumentRepository {
                         SyncStatus.valueOf(rs.getString("sync_status")), rs.getString("doc_type"),
                         rs.getString("area"), rs.getString("priority")))
                 .optional();
+    }
+
+    public List<Summary> list(int limit) {
+        return jdbc.sql("""
+                SELECT id, vendor_id, extracted_fields ->> 'documentNumber' AS document_number, doc_type, area,
+                       priority, processing_status, sync_status, created_at
+                FROM vendor_document ORDER BY created_at DESC LIMIT :limit""")
+                .param("limit", limit)
+                .query((rs, n) -> new Summary(rs.getObject("id", UUID.class), rs.getString("vendor_id"),
+                        rs.getString("document_number"), rs.getString("doc_type"), rs.getString("area"),
+                        rs.getString("priority"), rs.getString("processing_status"), rs.getString("sync_status"),
+                        rs.getObject("created_at", OffsetDateTime.class)))
+                .list();
+    }
+
+    public Optional<Detail> findDetail(UUID id) {
+        return jdbc.sql("""
+                SELECT id, vendor_id, content, created_at, doc_type, area, extracted_fields::text AS fields,
+                       missing_fields::text AS missing, validation_warnings::text AS warnings, priority,
+                       priority_reason, suggested_actions::text AS actions, processing_status, sync_status, error
+                FROM vendor_document WHERE id = :id""")
+                .param("id", id)
+                .query((rs, n) -> new Detail(rs.getObject("id", UUID.class), rs.getString("vendor_id"),
+                        rs.getString("content"), rs.getObject("created_at", OffsetDateTime.class),
+                        new ProcessingResult(
+                                parse(rs.getString("doc_type"), DocType::valueOf),
+                                parse(rs.getString("area"), Area::valueOf),
+                                read(rs.getString("fields"), new TypeReference<ExtractedFields>() {}),
+                                orEmpty(read(rs.getString("missing"), new TypeReference<List<String>>() {})),
+                                orEmpty(read(rs.getString("warnings"), new TypeReference<List<String>>() {})),
+                                parse(rs.getString("priority"), Priority::valueOf),
+                                rs.getString("priority_reason"),
+                                orEmpty(read(rs.getString("actions"), new TypeReference<List<SuggestedAction>>() {})),
+                                ProcessingStatus.valueOf(rs.getString("processing_status")),
+                                SyncStatus.valueOf(rs.getString("sync_status")),
+                                rs.getString("error"))))
+                .optional();
+    }
+
+    private static <T> T parse(String value, java.util.function.Function<String, T> fn) {
+        return value == null ? null : fn.apply(value);
+    }
+
+    private <T> T read(String text, TypeReference<T> type) {
+        return text == null ? null : json.readValue(text, type);
+    }
+
+    private static <T> List<T> orEmpty(List<T> list) {
+        return list == null ? List.of() : list;
     }
 
     public void saveResult(UUID id, ProcessingResult r) {
