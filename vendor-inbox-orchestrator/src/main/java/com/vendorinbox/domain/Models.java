@@ -3,12 +3,14 @@ package com.vendorinbox.domain;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 public final class Models {
     private Models() {}
 
     public record ExtractedFields(String issuerName, String documentNumber, LocalDate issueDate, LocalDate dueDate,
-                                  BigDecimal subtotal, BigDecimal tax, BigDecimal total, String currency)
+                                  BigDecimal subtotal, BigDecimal tax, BigDecimal total, String currency,
+                                  Map<String, String> additionalFields)
             implements java.io.Serializable {}
 
     public record SuggestedAction(String code, String label, boolean requiresApproval, List<String> missingParams)

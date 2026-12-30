@@ -1,6 +1,7 @@
 package com.vendorinbox.graph;
 
 import com.vendorinbox.domain.Enums.Area;
+import com.vendorinbox.domain.Enums.ContentFormat;
 import com.vendorinbox.domain.Enums.DocType;
 import com.vendorinbox.domain.Enums.Priority;
 import com.vendorinbox.domain.Models.ExtractedFields;
@@ -14,6 +15,8 @@ import org.bsc.langgraph4j.state.AgentState;
 public class DocumentState extends AgentState {
 
     public static final String CONTENT = "content";
+    public static final String FORMAT = "format";
+    public static final String METADATA = "metadata";
     public static final String DOC_TYPE = "docType";
     public static final String AREA = "area";
     public static final String REQUIRED_FIELDS = "requiredFields";
@@ -30,6 +33,10 @@ public class DocumentState extends AgentState {
     }
 
     public String content() { return this.<String>value(CONTENT).orElse(""); }
+
+    public ContentFormat format() { return this.<ContentFormat>value(FORMAT).orElse(ContentFormat.TEXT); }
+
+    public Map<String, String> metadata() { return this.<Map<String, String>>value(METADATA).orElse(Map.of()); }
 
     public Optional<DocType> docType() { return value(DOC_TYPE); }
 

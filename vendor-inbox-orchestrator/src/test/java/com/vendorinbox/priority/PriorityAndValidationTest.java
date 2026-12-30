@@ -20,7 +20,7 @@ class PriorityAndValidationTest {
 
     private static ExtractedFields invoice(LocalDate due, String total) {
         return new ExtractedFields("ACME", "A-1", TODAY.minusDays(5), due, null, null,
-                total == null ? null : new BigDecimal(total), "ARS");
+                total == null ? null : new BigDecimal(total), "ARS", null);
     }
 
     @Test
@@ -57,7 +57,7 @@ class PriorityAndValidationTest {
 
     @Test
     void missingRequiredFieldsAreReported() {
-        var fields = new ExtractedFields("ACME", " ", null, null, null, null, null, "ARS");
+        var fields = new ExtractedFields("ACME", " ", null, null, null, null, null, "ARS", null);
         var v = validator.validate(fields, List.of("issuerName", "documentNumber", "issueDate", "total"));
         assertThat(v.missingFields()).containsExactly("documentNumber", "issueDate", "total");
     }
@@ -71,7 +71,7 @@ class PriorityAndValidationTest {
     @Test
     void inconsistentAmountsAndDatesProduceWarnings() {
         var fields = new ExtractedFields("ACME", "A-1", TODAY, TODAY.minusDays(1),
-                new BigDecimal("100"), new BigDecimal("21"), new BigDecimal("130"), "ARS");
+                new BigDecimal("100"), new BigDecimal("21"), new BigDecimal("130"), "ARS", null);
         assertThat(validator.validate(fields, List.of()).warnings())
                 .containsExactly("Total does not match subtotal + tax", "Due date is before issue date");
     }

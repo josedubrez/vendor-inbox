@@ -5,6 +5,7 @@ import static org.bsc.langgraph4j.StateGraph.START;
 import static org.bsc.langgraph4j.action.AsyncEdgeAction.edge_async;
 import static org.bsc.langgraph4j.action.AsyncNodeAction.node_async;
 
+import com.vendorinbox.domain.Enums.ContentFormat;
 import com.vendorinbox.domain.Enums.ProcessingStatus;
 import com.vendorinbox.domain.Enums.SyncStatus;
 import com.vendorinbox.domain.Models.ProcessingResult;
@@ -44,7 +45,8 @@ public class DocumentGraph {
                     DocumentState.REQUIRED_FIELDS, entry.get().requiredFields());
         })));
         g.addNode("extract", node_async(safe(s ->
-                Map.of(DocumentState.EXTRACTED, extractor.extract(s.docType().orElseThrow(), s.content())))));
+                Map.of(DocumentState.EXTRACTED,
+                        extractor.extract(s.docType().orElseThrow(), s.content(), s.format(), s.metadata())))));
         g.addNode("validate", node_async(safe(s -> {
             var v = validator.validate(s.extracted().orElse(null), s.requiredFields());
             return Map.of(DocumentState.MISSING, v.missingFields(), DocumentState.WARNINGS, v.warnings());
@@ -67,8 +69,9 @@ public class DocumentGraph {
         this.graph = g.compile();
     }
 
-    public ProcessingResult run(String content) {
-        DocumentState end = graph.invoke(Map.of(DocumentState.CONTENT, content))
+    public ProcessingResult run(String content, ContentFormat format, Map<String, String> metadata) {
+        DocumentState end = graph.invoke(Map.of(DocumentState.CONTENT, content, DocumentState.FORMAT, format,
+                        DocumentState.METADATA, new HashMap<>(metadata)))
                 .orElseThrow(() -> new IllegalStateException("Graph produced no state"));
         return toResult(end);
     }

@@ -4,12 +4,14 @@ import com.vendorinbox.domain.Enums.ProcessingStatus;
 import com.vendorinbox.domain.Enums.SyncStatus;
 import com.vendorinbox.domain.Models.ProcessingResult;
 import com.vendorinbox.domain.Enums.Area;
+import com.vendorinbox.domain.Enums.ContentFormat;
 import com.vendorinbox.domain.Enums.DocType;
 import com.vendorinbox.domain.Enums.Priority;
 import com.vendorinbox.domain.Models.ExtractedFields;
 import com.vendorinbox.domain.Models.SuggestedAction;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import tools.jackson.core.type.TypeReference;
@@ -26,7 +28,8 @@ public class DocumentRepository {
     public record Summary(UUID id, String vendorId, String documentNumber, String docType, String area,
                           String priority, String processingStatus, String syncStatus, OffsetDateTime createdAt) {}
 
-    public record Detail(UUID id, String vendorId, String content, OffsetDateTime createdAt, ProcessingResult result) {}
+    public record Detail(UUID id, String vendorId, String content, ContentFormat format, Map<String, String> metadata,
+                         OffsetDateTime createdAt, ProcessingResult result) {}
 
     private static final String SELECT = """
             SELECT id, vendor_id, content, processing_status, sync_status, doc_type, area, priority
@@ -41,14 +44,17 @@ public class DocumentRepository {
     }
 
     /** Race-safe insert: empty when the idempotency key already exists. */
-    public Optional<UUID> insertReceived(String key, String vendorId, String content) {
+    public Optional<UUID> insertReceived(String key, String vendorId, String content, ContentFormat format,
+                                         Map<String, String> metadata) {
         UUID id = UUID.randomUUID();
         return jdbc.sql("""
-                INSERT INTO vendor_document (id, idempotency_key, vendor_id, content, processing_status, sync_status)
-                VALUES (:id, :key, :vendor, :content, 'RECEIVED', 'NOT_SYNCED')
+                INSERT INTO vendor_document (id, idempotency_key, vendor_id, content, content_format, metadata,
+                                             processing_status, sync_status)
+                VALUES (:id, :key, :vendor, :content, :format, CAST(:metadata AS jsonb), 'RECEIVED', 'NOT_SYNCED')
                 ON CONFLICT (idempotency_key) DO NOTHING
                 RETURNING id""")
                 .param("id", id).param("key", key).param("vendor", vendorId).param("content", content)
+                .param("format", format.name()).param("metadata", json.writeValueAsString(metadata))
                 .query(UUID.class).optional();
     }
 
@@ -85,13 +91,15 @@ public class DocumentRepository {
 
     public Optional<Detail> findDetail(UUID id) {
         return jdbc.sql("""
-                SELECT id, vendor_id, content, created_at, doc_type, area, extracted_fields::text AS fields,
+                SELECT id, vendor_id, content, content_format, metadata::text AS metadata, created_at, doc_type, area, extracted_fields::text AS fields,
                        missing_fields::text AS missing, validation_warnings::text AS warnings, priority,
                        priority_reason, suggested_actions::text AS actions, processing_status, sync_status, error
                 FROM vendor_document WHERE id = :id""")
                 .param("id", id)
                 .query((rs, n) -> new Detail(rs.getObject("id", UUID.class), rs.getString("vendor_id"),
-                        rs.getString("content"), rs.getObject("created_at", OffsetDateTime.class),
+                        rs.getString("content"), ContentFormat.valueOf(rs.getString("content_format")),
+                        orEmptyMap(read(rs.getString("metadata"), new TypeReference<Map<String, String>>() {})),
+                        rs.getObject("created_at", OffsetDateTime.class),
                         new ProcessingResult(
                                 parse(rs.getString("doc_type"), DocType::valueOf),
                                 parse(rs.getString("area"), Area::valueOf),
@@ -113,6 +121,10 @@ public class DocumentRepository {
 
     private <T> T read(String text, TypeReference<T> type) {
         return text == null ? null : json.readValue(text, type);
+    }
+
+    private static Map<String, String> orEmptyMap(Map<String, String> map) {
+        return map == null ? Map.of() : map;
     }
 
     private static <T> List<T> orEmpty(List<T> list) {

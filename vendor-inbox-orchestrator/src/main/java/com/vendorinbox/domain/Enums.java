@@ -12,5 +12,7 @@ public final class Enums {
     /** RECEIVED is the in-flight state before the graph finishes. */
     public enum ProcessingStatus { RECEIVED, CLASSIFIED, NEEDS_REVIEW }
 
+    public enum ContentFormat { TEXT, JSON, XML, CSV }
+
     public enum SyncStatus { NOT_SYNCED, PENDING_SYNC }
 }
