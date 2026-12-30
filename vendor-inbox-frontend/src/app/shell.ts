@@ -87,7 +87,7 @@ const NAV: NavGroup[] = [
             <mat-icon>{{ theme.theme() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
             {{ theme.theme() === 'dark' ? 'Tema claro' : 'Tema oscuro' }}
           </button>
-          <button mat-button type="button" class="!w-full !justify-start" (click)="logout()">
+          <button mat-button type="button" class="!w-full !justify-start !text-stamp" (click)="logout()">
             <mat-icon>logout</mat-icon>
             Cerrar sesión
           </button>
