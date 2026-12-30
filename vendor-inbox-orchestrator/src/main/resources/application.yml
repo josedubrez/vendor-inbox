@@ -5,6 +5,8 @@ spring:
     url: jdbc:postgresql://localhost:5432/vendorinbox
     username: vendorinbox
     password: vendorinbox
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
   ai:
     mcp:
       client:
@@ -20,3 +22,12 @@ spring:
       chat:
         options:
           model: ${OPENROUTER_MODEL:openrouter/free}
+
+app:
+  security:
+    jwt-secret: ${JWT_SECRET:}
+    token-ttl: 1h
+    cookie-secure: false
+    login-max-failures: 5
+    login-failure-window: 1m
+    login-lockout: 5m

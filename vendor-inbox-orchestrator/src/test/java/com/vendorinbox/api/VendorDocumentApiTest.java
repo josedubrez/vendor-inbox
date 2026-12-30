@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.junit.jupiter.Container;
@@ -39,6 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** Full flow through HTTP, graph, mocked MCP catalog and stub extractor, against real PostgreSQL. */
 @SpringBootTest(properties = "spring.ai.mcp.client.enabled=false")
 @AutoConfigureMockMvc
+@WithMockUser(roles = "ADMIN")
 @Testcontainers
 @Import({FakeCatalogConfig.class, VendorDocumentApiTest.StubExtractorConfig.class})
 class VendorDocumentApiTest {
