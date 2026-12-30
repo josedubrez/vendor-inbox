@@ -75,3 +75,22 @@ export interface SubmitResponse {
   syncStatus: SyncStatus;
   result: ProcessingResult | null;
 }
+
+export type Role = 'ADMIN' | 'ANALYST' | 'VIEWER';
+
+export interface AuthUser {
+  email: string;
+  displayName: string;
+  role: Role;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  tokenType: string;
+  expiresInSeconds: number;
+  user: AuthUser;
+}

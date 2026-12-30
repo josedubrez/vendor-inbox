@@ -25,6 +25,16 @@
               }
             ],
             "styles": [
+              "@fontsource/ibm-plex-sans/400.css",
+              "@fontsource/ibm-plex-sans/500.css",
+              "@fontsource/ibm-plex-sans/600.css",
+              "@fontsource/ibm-plex-mono/400.css",
+              "@fontsource/ibm-plex-mono/600.css",
+              "@fontsource/bitcount-single/400.css",
+              "material-icons/iconfont/material-icons.css",
+              "src/styles/tokens.css",
+              "src/styles/theme.scss",
+              "src/styles/surfaces.css",
               "src/styles.css"
             ]
           },
@@ -33,8 +43,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "1MB",
+                  "maximumError": "1.5MB"
                 },
                 {
                   "type": "anyComponentStyle",

@@ -1,0 +1,36 @@
+@use '@angular/material' as mat;
+@use 'palettes' as p;
+
+$typography: (
+  plain-family: ('IBM Plex Sans', system-ui, sans-serif),
+  brand-family: ('IBM Plex Sans', system-ui, sans-serif),
+  bold-weight: 600,
+  medium-weight: 500,
+  regular-weight: 400,
+);
+
+:root {
+  @include mat.theme(
+    (
+      color: (
+        theme-type: light,
+        primary: p.$primary,
+        tertiary: p.$tertiary,
+      ),
+      typography: $typography,
+      density: -1,
+    )
+  );
+}
+
+:root[data-theme='dark'] {
+  @include mat.theme(
+    (
+      color: (
+        theme-type: dark,
+        primary: p.$primary,
+        tertiary: p.$tertiary,
+      ),
+    )
+  );
+}

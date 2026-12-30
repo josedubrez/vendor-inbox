@@ -1,13 +1,14 @@
-import { vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 import { DocumentSummary } from './api.models';
+import { AuthService } from './core/auth.service';
 import { Inbox } from './inbox';
 import { VendorDocumentsService } from './vendor-documents.service';
 
-const summary: DocumentSummary = {
+const base: DocumentSummary = {
   id: '1',
   vendorId: 'acme',
   documentNumber: '0001-100',
@@ -16,136 +17,111 @@ const summary: DocumentSummary = {
   priority: 'P2',
   processingStatus: 'NEEDS_REVIEW',
   syncStatus: 'NOT_SYNCED',
-  createdAt: '2026-01-01T00:00:00Z',
+  createdAt: '2026-01-01T10:30:00Z',
 };
 
-function setup(service: Partial<VendorDocumentsService>) {
+const documents: DocumentSummary[] = [
+  base,
+  { ...base, id: '2', vendorId: 'globex', documentNumber: null, docType: null, priority: 'P0', processingStatus: 'CLASSIFIED', syncStatus: 'PENDING_SYNC' },
+  { ...base, id: '3', vendorId: 'initech', priority: 'P3', processingStatus: 'CLASSIFIED' },
+];
+
+async function setup(list: () => unknown, canSubmit = true) {
   TestBed.configureTestingModule({
     imports: [Inbox],
-    providers: [provideRouter([]), { provide: VendorDocumentsService, useValue: service }],
+    providers: [
+      provideRouter([]),
+      { provide: VendorDocumentsService, useValue: { list } },
+      { provide: AuthService, useValue: { canSubmit: () => canSubmit } },
+    ],
   });
   const fixture = TestBed.createComponent(Inbox);
+  fixture.detectChanges();
+  await fixture.whenStable();
   fixture.detectChanges();
   return { fixture, el: fixture.nativeElement as HTMLElement };
 }
 
+const rows = (el: HTMLElement) => Array.from(el.querySelectorAll('tr.mat-mdc-row'));
+const newButton = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Nuevo documento'));
+
 describe('Inbox', () => {
-  it('lists documents with their priority and both statuses', async () => {
-    const { fixture, el } = setup({ list: () => of([summary]) });
-    await fixture.whenStable();
-    const text = el.textContent ?? '';
-    expect(text).toContain('acme');
-    expect(text).toContain('P2');
-    expect(text).toContain('NEEDS_REVIEW');
-    expect(text).toContain('NOT_SYNCED');
+  it('computes the four stat cards from the list', async () => {
+    const { el } = await setup(() => of(documents));
+    const value = (id: string) => el.querySelector(`[data-testid=stat-${id}] [data-testid=stat-value]`)?.textContent?.trim();
+    expect(value('total')).toBe('3');
+    expect(value('review')).toBe('1');
+    expect(value('classified')).toBe('2');
+    expect(value('pending')).toBe('1');
+    const labels = el.textContent ?? '';
+    expect(labels).toContain('En revisión');
+    expect(labels).toContain('Clasificados');
+    expect(labels).toContain('Pendientes de sync');
   });
 
-  it('shows an empty state', async () => {
-    const { fixture, el } = setup({ list: () => of([]) });
-    await fixture.whenStable();
-    expect(el.textContent).toContain('No documents yet.');
+  it('renders a grid row per document with badges and missing values as Sin dato', async () => {
+    const { el } = await setup(() => of(documents));
+    expect(rows(el).length).toBe(3);
+    const headers = Array.from(el.querySelectorAll('th')).map((h) => h.textContent?.trim());
+    expect(headers).toEqual(['Prioridad', 'Proveedor', 'Número', 'Tipo', 'Área', 'Procesamiento', 'Sync', 'Creado']);
+    const first = rows(el)[1].textContent ?? '';
+    expect(first).toContain('P2');
+    expect(first).toContain('acme');
+    expect(first).toContain('0001-100');
+    expect(first).toContain('Factura de proveedor');
+    expect(first).toContain('En revisión');
+    expect(first).toContain('Sin sincronizar');
+    expect(rows(el)[0].textContent).toContain('Sin dato');
+    expect(rows(el)[0].textContent).toContain('Pendiente de sync');
   });
 
-  it('shows an error when loading fails', async () => {
-    const { fixture, el } = setup({ list: () => throwError(() => new HttpErrorResponse({ status: 500 })) });
-    await fixture.whenStable();
-    expect(el.querySelector('[role=alert]')?.textContent).toContain('Could not load documents.');
+  it('lists the most urgent documents first', async () => {
+    const { el } = await setup(() => of(documents));
+    const vendors = rows(el).map((r) => r.querySelectorAll('td')[1].textContent?.trim());
+    expect(vendors).toEqual(['globex', 'acme', 'initech']);
   });
 
-  it('keeps submit disabled until vendor and text are filled', async () => {
-    const { fixture, el } = setup({ list: () => of([]) });
-    await fixture.whenStable();
-    const button = el.querySelector('button[type=submit]') as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-  });
-
-  it('reports a duplicate without clearing the text', async () => {
-    const submit = () => of({ id: '9', duplicate: true, format: 'TEXT', processingStatus: 'CLASSIFIED', syncStatus: 'NOT_SYNCED', result: null });
-    const { fixture, el } = setup({ list: () => of([]), submit } as never);
-    await fixture.whenStable();
-    const set = (selector: string, value: string) => {
-      const input = el.querySelector(selector) as HTMLInputElement;
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-    };
-    set('input[name=vendorId]', 'acme');
-    set('textarea[name=content]', 'FACTURA A');
+  it('filters the rows with the search box', async () => {
+    const { fixture, el } = await setup(() => of(documents));
+    const input = el.querySelector('input[name=search]') as HTMLInputElement;
+    input.value = 'globex';
+    input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    fixture.detectChanges();
-    expect(el.querySelector('[role=status]')?.textContent).toContain('Duplicate');
-    expect((el.querySelector('textarea[name=content]') as HTMLTextAreaElement).value).toBe('FACTURA A');
+    expect(rows(el).length).toBe(1);
+    expect(rows(el)[0].textContent).toContain('globex');
   });
 
-  it('sends the chosen format and every extra field the vendor adds', async () => {
-    let sent: unknown;
-    const submit = (req: unknown) => {
-      sent = req;
-      return of({ id: '1', duplicate: false, format: 'JSON', processingStatus: 'CLASSIFIED', syncStatus: 'NOT_SYNCED', result: null });
-    };
-    const { fixture, el } = setup({ list: () => of([]), submit } as never);
-    await fixture.whenStable();
-    const type = (selector: string, value: string, index = 0) => {
-      const input = el.querySelectorAll(selector)[index] as HTMLInputElement;
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-    };
-    type('input[name=vendorId]', 'acme');
-    type('textarea[name=content]', '{"numero":"A-1"}');
-    const select = el.querySelector('select[name=format]') as HTMLSelectElement;
-    select.value = 'JSON';
-    select.dispatchEvent(new Event('change'));
-    for (let i = 0; i < 2; i++) {
-      (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Add field')) as HTMLButtonElement).click();
-      fixture.detectChanges();
-    }
-    type('input[name=extraKey]', 'cuit', 0);
-    type('input[name=extraValue]', '30-1', 0);
-    type('input[name=extraKey]', 'canal', 1);
-    type('input[name=extraValue]', 'portal', 1);
-    fixture.detectChanges();
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    expect(sent).toMatchObject({
-      vendorId: 'acme',
-      content: '{"numero":"A-1"}',
-      format: 'JSON',
-      metadata: { cuit: '30-1', canal: 'portal' },
-    });
+  it('opens the detail when a row is clicked', async () => {
+    const { el } = await setup(() => of(documents));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    (rows(el)[0] as HTMLElement).click();
+    expect(navigate).toHaveBeenCalledWith(['/documentos', '2']);
   });
 
-  it('sends no format when auto-detect is selected and ignores unnamed extra fields', async () => {
-    let sent: { format: unknown; metadata: unknown } | undefined;
-    const submit = (req: { format: unknown; metadata: unknown }) => {
-      sent = req;
-      return of({ id: '1', duplicate: false, format: 'TEXT', processingStatus: 'CLASSIFIED', syncStatus: 'NOT_SYNCED', result: null });
-    };
-    const { fixture, el } = setup({ list: () => of([]), submit } as never);
-    await fixture.whenStable();
-    const set = (selector: string, value: string) => {
-      const input = el.querySelector(selector) as HTMLInputElement;
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-    };
-    set('input[name=vendorId]', 'acme');
-    set('textarea[name=content]', 'FACTURA A');
-    (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Add field')) as HTMLButtonElement).click();
-    fixture.detectChanges();
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    expect(sent?.format).toBeNull();
-    expect(sent?.metadata).toEqual({});
+  it('shows an empty state when there are no documents', async () => {
+    const { el } = await setup(() => of([]));
+    expect(el.textContent).toContain('Todavía no hay documentos');
+    expect(rows(el).length).toBe(0);
   });
 
-  it('loads a file into the text area and picks the format from its extension', async () => {
-    const { fixture, el } = setup({ list: () => of([]) });
-    await fixture.whenStable();
-    const file = new File(['{"numero":"A-1"}'], 'invoice.json', { type: 'application/json' });
-    const input = el.querySelector('input[type=file]') as HTMLInputElement;
-    Object.defineProperty(input, 'files', { value: [file] });
-    input.dispatchEvent(new Event('change'));
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect((el.querySelector('textarea[name=content]') as HTMLTextAreaElement).value).toBe('{"numero":"A-1"}');
-    });
-    expect((el.querySelector('select[name=format]') as HTMLSelectElement).value).toBe('JSON');
+  it('shows an alert when loading fails', async () => {
+    const { el } = await setup(() => throwError(() => new HttpErrorResponse({ status: 500 })));
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('No pudimos cargar los documentos');
+  });
+
+  it('hides the new document button from a viewer', async () => {
+    const { el } = await setup(() => of(documents), false);
+    expect(newButton(el)).toBeUndefined();
+  });
+
+  it('shows the new document button to an analyst and opens the dialog', async () => {
+    const { fixture, el } = await setup(() => of(documents), true);
+    const button = newButton(el) as HTMLButtonElement;
+    expect(button).toBeDefined();
+    button.click();
+    fixture.detectChanges();
+    const dialog = document.querySelector('mat-dialog-container');
+    expect(dialog?.textContent).toContain('Nuevo documento');
   });
 });

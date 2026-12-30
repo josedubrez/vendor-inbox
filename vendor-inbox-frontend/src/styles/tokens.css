@@ -1,0 +1,63 @@
+:root {
+  color-scheme: light;
+
+  --paper: #f6f3ec;
+  --card: #ffffff;
+  --field: #f8f6f0;
+  --ink: #1d1c16;
+  --ink-soft: #494740;
+  --ink-faint: #615e57;
+  --rule: rgb(29 28 22 / 0.1);
+  --rule-strong: #7a7770;
+
+  --brand: #739dee;
+  --brand-strong: #1e3a85;
+  --brand-soft: #e8effc;
+  --on-brand: #0f1730;
+  --brand-ink: #2b4ca0;
+  --brand-mark-from: #7eaaf5;
+  --brand-mark-to: #6790e8;
+  --brand-mark-glyph: #ffffff;
+
+  --verified: #1b6b45;
+  --verified-soft: #e2f1e8;
+  --pending: #7a5000;
+  --pending-soft: #fbf0d6;
+  --stamp: #b3261e;
+  --stamp-soft: #fbe6e3;
+  --on-stamp: #ffffff;
+
+  --focus-ring: #2b4ca0;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --duration-press: 120ms;
+  --duration-base: 180ms;
+  --duration-enter: 240ms;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #282a36;
+  --card: #343746;
+  --field: #21222c;
+  --ink: #f8f8f2;
+  --ink-soft: #cfd1dd;
+  --ink-faint: #9aa3c7;
+  --rule: #44475a;
+  --rule-strong: #7f8bb6;
+
+  --brand-strong: #9fbdf8;
+  --brand-soft: #323b5c;
+  --brand-ink: #86adf4;
+
+  --verified: #50fa7b;
+  --verified-soft: #2b4238;
+  --pending: #ffb86c;
+  --pending-soft: #453b30;
+  --stamp: #ff7878;
+  --stamp-soft: #3a222b;
+  --on-stamp: #282a36;
+
+  --focus-ring: #8fb3f7;
+}
