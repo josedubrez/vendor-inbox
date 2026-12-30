@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: vendor-inbox-orchestrator
+  datasource:
+    url: jdbc:postgresql://localhost:5432/vendorinbox
+    username: vendorinbox
+    password: vendorinbox

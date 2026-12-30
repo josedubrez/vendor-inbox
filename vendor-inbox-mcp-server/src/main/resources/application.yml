@@ -1,0 +1,11 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: vendor-inbox-mcp-server
+  ai:
+    mcp:
+      server:
+        name: vendor-domain
+        version: 0.1.0
+        protocol: STREAMABLE
