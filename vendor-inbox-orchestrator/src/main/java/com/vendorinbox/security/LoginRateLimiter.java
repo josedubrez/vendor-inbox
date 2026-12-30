@@ -31,22 +31,15 @@ public class LoginRateLimiter {
         return ip + "|" + (email == null ? "" : email.trim().toLowerCase());
     }
 
-    public boolean isLocked(String clientId) {
-        Attempts attempts = byClient.get(clientId);
-        if (attempts == null) {
-            return false;
-        }
-        synchronized (attempts) {
-            return attempts.lockedUntil != null && clock.instant().isBefore(attempts.lockedUntil);
-        }
-    }
-
-    public void recordFailure(String clientId) {
+    public boolean tryAcquire(String clientId) {
         sweep();
         Instant now = clock.instant();
         Attempts attempts = byClient.computeIfAbsent(clientId, id -> new Attempts());
         synchronized (attempts) {
-            if (attempts.lockedUntil != null && !now.isBefore(attempts.lockedUntil)) {
+            if (attempts.lockedUntil != null) {
+                if (now.isBefore(attempts.lockedUntil)) {
+                    return false;
+                }
                 attempts.lockedUntil = null;
                 attempts.failures.clear();
             }
@@ -54,11 +47,13 @@ public class LoginRateLimiter {
             while (!attempts.failures.isEmpty() && attempts.failures.peekFirst().isBefore(windowStart)) {
                 attempts.failures.pollFirst();
             }
-            attempts.failures.addLast(now);
             if (attempts.failures.size() >= properties.loginMaxFailures()) {
                 attempts.lockedUntil = now.plus(properties.loginLockout());
                 attempts.failures.clear();
+                return false;
             }
+            attempts.failures.addLast(now);
+            return true;
         }
     }
 

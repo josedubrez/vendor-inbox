@@ -48,14 +48,13 @@ public class AuthController {
         String email = request == null || request.email() == null ? "" : request.email().trim();
         String password = request == null || request.password() == null ? "" : request.password();
         String clientId = LoginRateLimiter.clientId(http.getRemoteAddr(), email);
-        if (limiter.isLocked(clientId)) {
+        if (!limiter.tryAcquire(clientId)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(ErrorBody.of(HttpStatus.TOO_MANY_REQUESTS, TOO_MANY_ATTEMPTS));
         }
         UserAccount user = users.findByEmail(email).filter(UserAccount::enabled).orElse(null);
         boolean matches = encoder.matches(password, user == null ? placeholderHash : user.passwordHash());
         if (user == null || !matches) {
-            limiter.recordFailure(clientId);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ErrorBody.of(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS));
         }

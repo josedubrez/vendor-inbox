@@ -106,6 +106,34 @@ class AuthApiTest {
     }
 
     @Test
+    void concurrentWrongPasswordsNeverEvaluateMoreThanFiveGuessesPerWindow() throws Exception {
+        int attempts = 30;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(attempts);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<Integer>> results = new java.util.ArrayList<>();
+        for (int i = 0; i < attempts; i++) {
+            results.add(pool.submit(() -> {
+                start.await();
+                return login("race@vendorinbox.local", "wrong-guess", "10.7.7.7").andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        int unauthorized = 0;
+        int tooMany = 0;
+        for (java.util.concurrent.Future<Integer> result : results) {
+            int code = result.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            if (code == 401) {
+                unauthorized++;
+            } else if (code == 429) {
+                tooMany++;
+            }
+        }
+        pool.shutdown();
+        assertThat(unauthorized).isEqualTo(5);
+        assertThat(tooMany).isEqualTo(attempts - 5);
+    }
+
+    @Test
     void fiveFailuresLockTheIpAndEmailPairWithTooManyRequests() throws Exception {
         for (int i = 0; i < 5; i++) {
             login(VIEWER, "wrong-" + i, "10.0.2.1").andExpect(status().isUnauthorized());
