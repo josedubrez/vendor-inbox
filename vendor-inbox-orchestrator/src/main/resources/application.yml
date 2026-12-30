@@ -5,3 +5,19 @@ spring:
     url: jdbc:postgresql://localhost:5432/vendorinbox
     username: vendorinbox
     password: vendorinbox
+  ai:
+    mcp:
+      client:
+        type: SYNC
+        streamable-http:
+          connections:
+            vendor-domain:
+              url: ${MCP_SERVER_URL:http://localhost:8081}
+    openai:
+      # OpenRouter free tier through the OpenAI-compatible API
+      api-key: ${OPENROUTER_API_KEY:missing}
+      base-url: https://openrouter.ai/api
+      chat:
+        completions-path: /v1/chat/completions
+        options:
+          model: ${OPENROUTER_MODEL:openrouter/free}

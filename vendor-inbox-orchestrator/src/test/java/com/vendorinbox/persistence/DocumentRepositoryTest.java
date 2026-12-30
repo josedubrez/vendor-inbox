@@ -9,16 +9,19 @@ import com.vendorinbox.domain.Enums.ProcessingStatus;
 import com.vendorinbox.domain.Enums.SyncStatus;
 import com.vendorinbox.domain.Models.ProcessingResult;
 import java.util.List;
+import com.vendorinbox.mcp.FakeCatalogConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.ai.mcp.client.enabled=false")
 @Testcontainers
+@Import(FakeCatalogConfig.class)
 class DocumentRepositoryTest {
 
     @Container
