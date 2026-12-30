@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Submitting a vendor document",
+    "output": "docs/diagrams/sequence.html",
+    "viewBox": [1080, 624],
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    { "id": "ui", "type": "frontend", "label": "Inbox UI", "sublabel": "Angular" },
+    { "id": "api", "type": "backend", "label": "Orchestrator API", "sublabel": "Spring Boot" },
+    { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "vendor_document" },
+    { "id": "graph", "type": "backend", "label": "Document graph", "sublabel": "LangGraph4j" },
+    { "id": "mcp", "type": "backend", "label": "MCP server", "sublabel": "read-only tools" },
+    { "id": "llm", "type": "external", "label": "OpenRouter", "sublabel": "free tier" }
+  ],
+  "messages": [
+    { "id": "m1", "from": "ui", "to": "api", "y": 160, "label": "POST /api/vendor-documents", "variant": "emphasis" },
+    { "id": "m2", "from": "api", "to": "db", "y": 190, "label": "INSERT ON CONFLICT DO NOTHING", "variant": "emphasis" },
+    { "id": "m3", "from": "db", "to": "api", "y": 220, "label": "new id (or none: duplicate)", "variant": "return" },
+    { "id": "m4", "from": "api", "to": "graph", "y": 250, "label": "run(content)", "variant": "emphasis" },
+    { "id": "m5", "from": "graph", "to": "mcp", "y": 280, "label": "getDocumentCatalog", "variant": "default" },
+    { "id": "m6", "from": "mcp", "to": "graph", "y": 310, "label": "types, areas, keywords", "variant": "return" },
+    { "id": "m7", "from": "graph", "to": "llm", "y": 340, "label": "extract fields", "variant": "emphasis" },
+    { "id": "m8", "from": "llm", "to": "graph", "y": 370, "label": "ExtractedFields JSON", "variant": "return" },
+    { "id": "m9", "from": "graph", "to": "mcp", "y": 400, "label": "listAvailableDocActions", "variant": "default" },
+    { "id": "m10", "from": "mcp", "to": "graph", "y": 430, "label": "suggested actions", "variant": "return" },
+    { "id": "m11", "from": "graph", "to": "api", "y": 460, "label": "ProcessingResult", "variant": "return" },
+    { "id": "m12", "from": "api", "to": "db", "y": 490, "label": "UPDATE result + statuses", "variant": "dashed" },
+    { "id": "m13", "from": "api", "to": "ui", "y": 520, "label": "201 + result", "variant": "return" }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Duplicate",
+      "items": [
+        "If the insert returns no row, the API answers 200 with duplicate=true.",
+        "The graph, MCP and LLM are never called."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Not shown",
+      "items": [
+        "Validation and priority run inside the graph with no external call.",
+        "Any failure still ends in NEEDS_REVIEW with the error saved."
+      ]
+    }
+  ]
+}

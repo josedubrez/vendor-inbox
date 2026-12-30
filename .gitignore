@@ -1,3 +1,8 @@
 target/
 .idea/
 *.iml
+docs/diagrams/*.finalize.json
+docs/diagrams/*.finalize-summary.json
+docs/diagrams/*.browser-check.json
+.archify/
+docs/diagrams/*.delivery.json

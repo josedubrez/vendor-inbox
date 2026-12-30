@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Vendor Inbox architecture (Phase 1)",
+    "locale": "en",
+    "output": "docs/diagrams/architecture.html",
+    "quality_profile": "showcase"
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "ui", "type": "frontend", "label": "Inbox UI", "sublabel": "Angular + Tailwind" },
+    { "id": "api", "type": "backend", "label": "Orchestrator API", "sublabel": "Spring Boot REST" },
+    { "id": "graph", "type": "backend", "label": "Document graph", "sublabel": "LangGraph4j + DocumentState" },
+    { "id": "rules", "type": "backend", "label": "Validation and priority", "sublabel": "Deterministic rules" },
+    { "id": "mcpclient", "type": "backend", "label": "MCP client", "sublabel": "Spring AI" },
+    { "id": "mcp", "type": "backend", "label": "Domain MCP server", "sublabel": "Read-only tools" },
+    { "id": "llm", "type": "external", "label": "OpenRouter", "sublabel": "Free tier via ChatClient" },
+    { "id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "vendor_document" }
+  ],
+  "connections": [
+    { "id": "submit", "from": "ui", "to": "api", "label": "POST / GET documents", "variant": "emphasis" },
+    { "id": "persist", "from": "api", "to": "db", "label": "Insert by idempotency key", "variant": "emphasis" },
+    { "id": "run", "from": "api", "to": "graph", "label": "Run if new", "variant": "emphasis" },
+    { "id": "tools", "from": "graph", "to": "mcpclient", "label": "Catalog and actions" },
+    { "id": "http", "from": "mcpclient", "to": "mcp", "label": "Streamable HTTP" },
+    { "id": "extract", "from": "graph", "to": "llm", "label": "Structured extraction" },
+    { "id": "check", "from": "graph", "to": "rules", "label": "Validate, prioritize" },
+    { "id": "save", "from": "api", "to": "db", "label": "Save result and statuses", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Who decides what",
+      "items": [
+        "The MCP catalog decides type and area through keywords.",
+        "The LLM only extracts fields; it never decides what is missing.",
+        "Missing fields, warnings and P0-P3 come from fixed rules."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Phase 2 boundary",
+      "items": [
+        "syncStatus stays separate from processingStatus.",
+        "PENDING_SYNC only marks a document as eligible; nothing syncs yet."
+      ]
+    }
+  ]
+}
