@@ -38,7 +38,8 @@
       "items": [
         "Every /api call needs a session: HttpOnly cookie or Bearer token.",
         "ADMIN and ANALYST can submit; VIEWER can only read.",
-        "Cookie-authenticated writes also need the CSRF header."
+        "Cookie-authenticated writes also need the CSRF header.",
+        "Each token is checked against the users table, so a disabled user or a role change takes effect at once."
       ]
     },
     {

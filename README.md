@@ -64,7 +64,15 @@ All `/api` endpoints except login require authentication (JSON `401`/`403` bodie
   enabled by default through `spring.flyway.locations`. Drop `classpath:db/seed` in production.
 
 Demo users (password `VendorInbox#2026`): `admin@vendorinbox.local` (ADMIN), `analyst@vendorinbox.local` (ANALYST),
-`viewer@vendorinbox.local` (VIEWER).
+`viewer@vendorinbox.local` (VIEWER). The login screen lists them only in development builds of the frontend.
+
+Known limits of the current design:
+
+- Every token is checked against the users table, so a disabled user or a role change takes effect immediately. Logout
+  only clears the cookie: a token already copied elsewhere stays valid until it expires (1 hour).
+- The login lockout is keyed on the remote address and the email. Behind a reverse proxy every client shares one address,
+  so forwarded headers must be configured before exposing the service.
+- The lockout state is in memory: it is per instance and is cleared by a restart.
 
 ### Documents
 

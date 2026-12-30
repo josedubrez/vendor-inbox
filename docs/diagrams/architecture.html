@@ -8063,6 +8063,7 @@ Licensed under the SIL Open Font License, Version 1.1 (full text above).
           <li>Every /api call needs a session: HttpOnly cookie or Bearer token.</li>
           <li>ADMIN and ANALYST can submit; VIEWER can only read.</li>
           <li>Cookie-authenticated writes also need the CSRF header.</li>
+          <li>Each token is checked against the users table, so a disabled user or a role change takes effect at once.</li>
         </ul>
       </div>
 
